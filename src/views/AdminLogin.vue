@@ -23,7 +23,7 @@
         <p v-if="errors.password" class="error-msg">{{ errors.password }}</p>
       </div>
 
-      <button @click="login" :disabled="loading">
+      <button @click="handleLogin" :disabled="loading">
         {{ loading ? "Ingresando..." : "Ingresar" }}
       </button>
 
@@ -35,53 +35,51 @@
 </template>
 
 <script>
-import axios from "axios";
+import { loginAdmin } from "../services/auth";
 
 export default {
   name: "AdminLogin",
+
   data() {
     return {
       username: "",
       password: "",
+      loading: false,
       errors: {
         username: null,
         password: null,
         general: null,
       },
-      loading: false,
     };
   },
+
   methods: {
-    async login() {
+    async handleLogin() {
       // Reset errores
       this.errors.username = null;
       this.errors.password = null;
       this.errors.general = null;
 
-      // Validaciones frontend
+      // Validaciones
       if (!this.username) this.errors.username = "El usuario es obligatorio.";
-      if (!this.password) this.errors.password = "La contraseña es obligatoria.";
+      if (!this.password)
+        this.errors.password = "La contraseña es obligatoria.";
+
       if (this.errors.username || this.errors.password) return;
 
       this.loading = true;
 
       try {
-        const response = await axios.post("http://localhost:8081/api/login", {
-          username: this.username,
-          password: this.password,
-        });
+        const response = await loginAdmin(this.username, this.password);
 
-        // Guardar token para simular sesión
-        localStorage.setItem("adminToken", response.data.data.token);
+        // guardar token
+        localStorage.setItem("adminToken", response.data.token);
 
-        // Redirigir al panel de admin
+        // ir al panel
         this.$router.push("/admin-panel");
       } catch (error) {
-        if (error.response) {
-          this.errors.general = error.response.data.mensaje || "Error en el login";
-        } else {
-          this.errors.general = "Error de conexión con el servidor";
-        }
+        this.errors.general =
+          error?.response?.data?.mensaje || "Error en el login";
       } finally {
         this.loading = false;
       }
@@ -91,6 +89,7 @@ export default {
 </script>
 
 <style>
+/* Tus estilos tal cual */
 .page {
   display: flex;
   justify-content: center;
@@ -159,4 +158,3 @@ button:disabled {
   cursor: not-allowed;
 }
 </style>
-

@@ -2,6 +2,18 @@
   <div class="employees-card">
     <h3>Empleados registrados</h3>
 
+    <!-- FILTROS -->
+    <div class="filters">
+      <input v-model="filters.name" placeholder="Filtrar por nombre" />
+      <input v-model="filters.lastname" placeholder="Filtrar por apellido" />
+      <input v-model="filters.identification" placeholder="Identificación" />
+      <input v-model="filters.department" placeholder="ID Departamento" />
+
+      <button @click="applyFilters">Buscar</button>
+      <button @click="resetFilters">Limpiar</button>
+    </div>
+
+    <!-- TABLA -->
     <div class="table-container">
       <table>
         <thead>
@@ -24,12 +36,11 @@
             <td>{{ emp.LastName }}</td>
             <td>
               <span :class="emp.Access ? 'status-allowed' : 'status-denied'">
-                {{ emp.Access ? 'Permitido' : 'Denegado' }}
+                {{ emp.Access ? "Permitido" : "Denegado" }}
               </span>
             </td>
-            <td>{{ emp.Department?.Name || 'N/A' }}</td>
-            
-            <!-- BOTÓN EDITAR -->
+            <td>{{ emp.Department?.Name || "N/A" }}</td>
+
             <td>
               <button class="edit-btn" @click="editarEmpleado(emp.ID)">
                 Editar
@@ -45,13 +56,13 @@
       <h3>Editando empleado #{{ empleadoSeleccionado }}</h3>
 
       <label>Nombre:</label>
-      <input v-model="form.FirstName" type="text">
+      <input v-model="form.FirstName" type="text" />
 
       <label>Apellido:</label>
-      <input v-model="form.LastName" type="text">
+      <input v-model="form.LastName" type="text" />
 
       <label>Identificación:</label>
-      <input v-model="form.Identification" type="number">
+      <input v-model="form.Identification" type="number" />
 
       <label>Acceso:</label>
       <select v-model="form.Access">
@@ -60,12 +71,9 @@
       </select>
 
       <label>Departamento ID:</label>
-      <input v-model="form.DepartmentID" type="number">
+      <input v-model="form.DepartmentID" type="number" />
 
-      <button class="save-btn" @click="guardarCambios">
-        Guardar cambios
-      </button>
-
+      <button class="save-btn" @click="guardarCambios">Guardar cambios</button>
       <button class="cancel-btn" @click="empleadoSeleccionado = null">
         Cancelar
       </button>
@@ -74,7 +82,7 @@
 </template>
 
 <script>
-import axios from "axios";
+import employeeService from "../services/employeesService"; 
 
 export default {
   name: "ListEmployeesCard",
@@ -84,14 +92,20 @@ export default {
       employees: [],
       empleadoSeleccionado: null,
 
-      // formulario editable
       form: {
         FirstName: "",
         LastName: "",
         Identification: "",
         Access: false,
-        DepartmentID: ""
-      }
+        DepartmentID: "",
+      },
+
+      filters: {
+        name: "",
+        lastname: "",
+        identification: "",
+        department: "",
+      },
     };
   },
 
@@ -101,46 +115,62 @@ export default {
 
   methods: {
     async fetchEmployees() {
+      console.log("fetchEmployees llamado con filtros:", this.filters);
+
       try {
-        const response = await axios.get("http://localhost:8081/api/empleados");
+        // Llamar al servicio
+        const response = await employeeService.list(this.filters);
+
+        console.log("Respuesta del backend:", response.data);
         this.employees = response.data.data || [];
       } catch (error) {
         console.error("Error al cargar empleados:", error);
       }
     },
 
+    applyFilters() {
+      console.log("Botón Buscar presionado");
+      this.fetchEmployees();
+    },
+
+    resetFilters() {
+      this.filters = {
+        name: "",
+        lastname: "",
+        identification: "",
+        department: "",
+      };
+      this.fetchEmployees();
+    },
+
     editarEmpleado(id) {
-      const emp = this.employees.find(e => e.ID === id);
+      const emp = this.employees.find((e) => e.ID === id);
       if (!emp) return;
 
       this.empleadoSeleccionado = id;
-
-      // rellenar formulario con datos reales
       this.form = {
         FirstName: emp.FirstName,
         LastName: emp.LastName,
         Identification: emp.Identification,
         Access: emp.Access,
-        DepartmentID: emp.Department?.ID || ""
+        DepartmentID: emp.Department?.ID || "",
       };
     },
 
     async guardarCambios() {
       try {
-        const url = `http://localhost:8081/api/empleados/${this.empleadoSeleccionado}`;
-
-        await axios.put(url, this.form);
+        await employeeService.update(this.empleadoSeleccionado, this.form);
 
         alert("Empleado actualizado correctamente");
 
         this.empleadoSeleccionado = null;
-        this.fetchEmployees(); // recargar tabla
+        this.fetchEmployees();
       } catch (error) {
         console.error("Error actualizando:", error);
         alert("No se pudieron guardar los cambios");
       }
-    }
-  }
+    },
+  },
 };
 </script>
 
@@ -150,13 +180,40 @@ export default {
   background: white;
   padding: 20px;
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   margin-bottom: 20px;
 }
 
+/* Título */
 h3 {
   margin-bottom: 15px;
   color: #333;
+}
+
+/* FILTROS */
+.filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.filters input {
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.filters button {
+  padding: 8px 12px;
+  border: none;
+  background: #3b82f6;
+  color: white;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.filters button:hover {
+  background: #2563eb;
 }
 
 /* Tabla */
@@ -169,7 +226,8 @@ table {
   border-collapse: collapse;
 }
 
-th, td {
+th,
+td {
   padding: 12px 10px;
   text-align: left;
   border-bottom: 1px solid #ddd;
@@ -208,7 +266,7 @@ tr:hover {
   background: #2563eb;
 }
 
-/* Formulario de edición */
+/* Formulario */
 .edit-form {
   margin-top: 25px;
   padding: 20px;
@@ -232,7 +290,7 @@ tr:hover {
   border-radius: 6px;
 }
 
-/* Botón guardar */
+/* Botones form */
 .save-btn {
   margin-top: 15px;
   background: #16a34a;
@@ -247,7 +305,6 @@ tr:hover {
   background: #15803d;
 }
 
-/* Botón cancelar */
 .cancel-btn {
   margin-left: 10px;
   background: #ef4444;
