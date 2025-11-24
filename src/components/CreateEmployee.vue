@@ -41,7 +41,7 @@
 </template>
 
 <script>
-import axios from "axios";
+import api from "../api/api";
 
 export default {
   name: "CreateEmployee",
@@ -65,7 +65,7 @@ export default {
   methods: {
     async fetchDepartments() {
       try {
-        const response = await axios.get("http://localhost:8081/api/departamentos");
+        const response = await api.get("/departamentos");
         this.departments = response.data.data || [];
       } catch (error) {
         console.error("Error al cargar departamentos:", error);
@@ -85,10 +85,7 @@ export default {
       }
 
       try {
-        const response = await axios.post(
-          "http://localhost:8081/api/empleados",
-          this.employee
-        );
+        const response = await api.post("/empleados", this.employee);
         this.message = "Empleado registrado correctamente";
         this.messageType = "success-msg";
 
@@ -109,6 +106,7 @@ export default {
   },
 };
 </script>
+
 
 <style scoped>
 .form-card {

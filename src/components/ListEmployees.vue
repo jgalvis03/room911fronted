@@ -7,7 +7,14 @@
       <input v-model="filters.name" placeholder="Filtrar por nombre" />
       <input v-model="filters.lastname" placeholder="Filtrar por apellido" />
       <input v-model="filters.identification" placeholder="Identificación" />
-      <input v-model="filters.department" placeholder="ID Departamento" />
+
+      <!-- Dropdown para departamento -->
+      <select v-model="filters.department">
+        <option value="">-- Todos los departamentos --</option>
+        <option v-for="dept in departments" :key="dept.ID" :value="dept.ID">
+          {{ dept.Name }}
+        </option>
+      </select>
 
       <button @click="applyFilters">Buscar</button>
       <button @click="resetFilters">Limpiar</button>
@@ -27,9 +34,8 @@
             <th>Editar</th>
           </tr>
         </thead>
-
         <tbody>
-          <tr v-for="emp in employees" :key="emp.ID">
+          <tr v-for="emp in paginatedEmployees" :key="emp.ID">
             <td>{{ emp.ID }}</td>
             <td>{{ emp.Identification }}</td>
             <td>{{ emp.FirstName }}</td>
@@ -40,129 +46,124 @@
               </span>
             </td>
             <td>{{ emp.Department?.Name || "N/A" }}</td>
-
             <td>
-              <button class="edit-btn" @click="editarEmpleado(emp.ID)">
-                Editar
-              </button>
+              <button class="edit-btn" @click="editarEmpleado(emp.ID)">Editar</button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <!-- FORMULARIO DE EDICIÓN -->
-    <div v-if="empleadoSeleccionado" class="edit-form">
-      <h3>Editando empleado #{{ empleadoSeleccionado }}</h3>
-
-      <label>Nombre:</label>
-      <input v-model="form.FirstName" type="text" />
-
-      <label>Apellido:</label>
-      <input v-model="form.LastName" type="text" />
-
-      <label>Identificación:</label>
-      <input v-model="form.Identification" type="number" />
-
-      <label>Acceso:</label>
-      <select v-model="form.Access">
-        <option :value="true">Permitido</option>
-        <option :value="false">Denegado</option>
-      </select>
-
-      <label>Departamento ID:</label>
-      <input v-model="form.DepartmentID" type="number" />
-
-      <button class="save-btn" @click="guardarCambios">Guardar cambios</button>
-      <button class="cancel-btn" @click="empleadoSeleccionado = null">
-        Cancelar
+    <!-- PAGINACIÓN -->
+    <div class="pagination" v-if="totalPages > 1">
+      <button @click="prevPage" :disabled="currentPage === 1">‹</button>
+      <button 
+        v-for="page in totalPages" 
+        :key="page" 
+        @click="goToPage(page)" 
+        :class="{ active: page === currentPage }"
+      >
+        {{ page }}
       </button>
+      <button @click="nextPage" :disabled="currentPage === totalPages">›</button>
+    </div>
+
+    <!-- MODAL DE EDICIÓN -->
+    <div v-if="empleadoSeleccionado" class="modal-overlay">
+      <div class="modal">
+        <h3>Editando empleado #{{ empleadoSeleccionado }}</h3>
+
+        <label>Nombre:</label>
+        <input v-model="form.FirstName" type="text" />
+
+        <label>Apellido:</label>
+        <input v-model="form.LastName" type="text" />
+
+        <label>Identificación:</label>
+        <input v-model="form.Identification" type="number" />
+
+        <label>Acceso:</label>
+        <select v-model="form.Access">
+          <option :value="true">Permitido</option>
+          <option :value="false">Denegado</option>
+        </select>
+
+        <label>Departamento:</label>
+        <select v-model="form.DepartmentID">
+          <option disabled value="">-- Selecciona --</option>
+          <option v-for="dept in departments" :key="dept.ID" :value="dept.ID">
+            {{ dept.Name }}
+          </option>
+        </select>
+
+        <div class="modal-buttons">
+          <button class="save-btn" @click="guardarCambios">Guardar cambios</button>
+          <button class="cancel-btn" @click="empleadoSeleccionado = null">Cancelar</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
-import employeeService from "../services/employeesService"; 
+import employeeService from "../services/employeesService";
+import api from "../api/api";
 
 export default {
   name: "ListEmployeesCard",
-
   data() {
     return {
       employees: [],
       empleadoSeleccionado: null,
-
-      form: {
-        FirstName: "",
-        LastName: "",
-        Identification: "",
-        Access: false,
-        DepartmentID: "",
-      },
-
-      filters: {
-        name: "",
-        lastname: "",
-        identification: "",
-        department: "",
-      },
+      departments: [],
+      form: { FirstName: "", LastName: "", Identification: "", Access: false, DepartmentID: "" },
+      filters: { name: "", lastname: "", identification: "", department: "" },
+      currentPage: 1,
+      perPage: 10
     };
   },
-
+  computed: {
+    totalPages() {
+      return Math.ceil(this.employees.length / this.perPage);
+    },
+    paginatedEmployees() {
+      const start = (this.currentPage - 1) * this.perPage;
+      return this.employees.slice(start, start + this.perPage);
+    }
+  },
   mounted() {
     this.fetchEmployees();
+    this.fetchDepartments();
   },
-
   methods: {
     async fetchEmployees() {
-      console.log("fetchEmployees llamado con filtros:", this.filters);
-
       try {
-        // Llamar al servicio
         const response = await employeeService.list(this.filters);
-
-        console.log("Respuesta del backend:", response.data);
         this.employees = response.data.data || [];
-      } catch (error) {
-        console.error("Error al cargar empleados:", error);
-      }
+      } catch (error) { console.error("Error al cargar empleados:", error); }
     },
-
-    applyFilters() {
-      console.log("Botón Buscar presionado");
-      this.fetchEmployees();
+    async fetchDepartments() {
+      try {
+        const response = await api.get("/departamentos");
+        this.departments = response.data.data || [];
+      } catch (error) { console.error("Error al cargar departamentos:", error); }
     },
-
-    resetFilters() {
-      this.filters = {
-        name: "",
-        lastname: "",
-        identification: "",
-        department: "",
-      };
-      this.fetchEmployees();
-    },
-
     editarEmpleado(id) {
-      const emp = this.employees.find((e) => e.ID === id);
+      const emp = this.employees.find(e => e.ID === id);
       if (!emp) return;
-
       this.empleadoSeleccionado = id;
       this.form = {
         FirstName: emp.FirstName,
         LastName: emp.LastName,
         Identification: emp.Identification,
         Access: emp.Access,
-        DepartmentID: emp.Department?.ID || "",
+        DepartmentID: emp.Department?.ID || ""
       };
     },
-
     async guardarCambios() {
       try {
         await employeeService.update(this.empleadoSeleccionado, this.form);
-
         alert("Empleado actualizado correctamente");
-
         this.empleadoSeleccionado = null;
         this.fetchEmployees();
       } catch (error) {
@@ -170,23 +171,26 @@ export default {
         alert("No se pudieron guardar los cambios");
       }
     },
-  },
+    applyFilters() { this.fetchEmployees(); this.currentPage = 1; },
+    resetFilters() {
+      this.filters = { name: "", lastname: "", identification: "", department: "" };
+      this.fetchEmployees();
+      this.currentPage = 1;
+    },
+    prevPage() { if (this.currentPage > 1) this.currentPage--; },
+    nextPage() { if (this.currentPage < this.totalPages) this.currentPage++; },
+    goToPage(page) { this.currentPage = page; }
+  }
 };
 </script>
 
 <style scoped>
-/* Tarjeta general */
 .employees-card {
-  background: white;
-  padding: 20px;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
-}
-
-/* Título */
-h3 {
-  margin-bottom: 15px;
+  background: #fefefe;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   color: #333;
 }
 
@@ -194,128 +198,120 @@ h3 {
 .filters {
   display: flex;
   gap: 10px;
-  margin-bottom: 15px;
+  margin-bottom: 20px;
 }
+.filters input, .filters select { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; }
+.filters button { padding: 10px 14px; border: none; border-radius: 6px; cursor: pointer; background: #2563eb; color: #fff; font-weight: 500; transition: 0.2s; }
+.filters button:hover { background: #1d4ed8; }
 
-.filters input {
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-}
+/* TABLA */
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 14px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+th { background-color: #f3f4f6; font-weight: 600; color: #374151; }
+tbody tr:nth-child(even) { background-color: #fafafa; }
+tr:hover { background-color: #e5e7eb; }
+.status-allowed { color: #059669; font-weight: 500; }
+.status-denied { color: #b91c1c; font-weight: 500; }
+.edit-btn { background: #2563eb; color: white; padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; }
+.edit-btn:hover { background: #1d4ed8; }
 
-.filters button {
-  padding: 8px 12px;
-  border: none;
-  background: #3b82f6;
-  color: white;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.filters button:hover {
-  background: #2563eb;
-}
-
-/* Tabla */
-.table-container {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 12px 10px;
-  text-align: left;
-  border-bottom: 1px solid #ddd;
-}
-
-th {
-  background-color: #f0f0f0;
-}
-
-tr:hover {
-  background-color: #f9f9f9;
-}
-
-/* Estados */
-.status-allowed {
-  color: green;
-  font-weight: bold;
-}
-
-.status-denied {
-  color: red;
-  font-weight: bold;
-}
-
-/* Botón editar */
-.edit-btn {
-  background: #3b82f6;
-  color: white;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.edit-btn:hover {
-  background: #2563eb;
-}
-
-/* Formulario */
-.edit-form {
+/* PAGINACIÓN */
+.pagination {
   margin-top: 25px;
-  padding: 20px;
-  background: #f8f9fa;
-  border-radius: 10px;
-  border: 1px solid #ddd;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-
-.edit-form label {
-  display: block;
-  margin-top: 10px;
-  font-weight: bold;
-}
-
-.edit-form input,
-.edit-form select {
-  width: 100%;
-  padding: 8px;
-  margin-top: 4px;
-  border: 1px solid #ccc;
+.pagination button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  background: #fff;
   border-radius: 6px;
-}
-
-/* Botones form */
-.save-btn {
-  margin-top: 15px;
-  background: #16a34a;
-  color: white;
-  padding: 10px 14px;
-  border-radius: 6px;
-  border: none;
+  font-weight: 500;
+  color: #374151;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.pagination button:hover { background: #f3f4f6; border-color: #2563eb; color: #2563eb; }
+.pagination button:disabled { cursor: not-allowed; opacity: 0.5; background: #f9fafb; }
+.pagination button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+/* MODAL */
+.modal-overlay { 
+  position: fixed;
+  top: 0;
+  left: 0; 
+  width: 100%; 
+  height: 100%; 
+  background: rgba(0, 0, 0, 0.5); 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  z-index: 1000; 
 }
 
-.save-btn:hover {
-  background: #15803d;
+.modal { 
+  background: #f8f9fa; 
+  padding: 25px; 
+  border-radius: 12px; 
+  width: 420px; 
+  max-width: 90%; 
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); 
 }
 
-.cancel-btn {
-  margin-left: 10px;
-  background: #ef4444;
-  color: white;
-  padding: 10px 14px;
-  border-radius: 6px;
-  border: none;
-  cursor: pointer;
+.modal label { 
+  display: block; 
+  margin-top: 10px; 
+  font-weight: 600; 
 }
 
-.cancel-btn:hover {
-  background: #dc2626;
+.modal input, 
+.modal select { 
+  width: 100%; 
+  padding: 10px; 
+  margin-top: 4px; 
+  border: 1px solid #d1d5db; 
+  border-radius: 6px; 
 }
+
+.modal-buttons { 
+  margin-top: 15px; 
+  display: flex; 
+  justify-content: flex-end; 
+  gap: 10px; 
+}
+
+.save-btn { 
+  background: #16a34a; 
+  color: #fff; 
+  padding: 10px 16px; 
+  border-radius: 6px; 
+  border: none; 
+  cursor: pointer; 
+}
+
+.save-btn:hover { 
+  background: #15803d; 
+}
+
+.cancel-btn { 
+  background: #ef4444; 
+  color: #fff; 
+  padding: 10px 16px; 
+  border-radius: 6px; 
+  border: none; 
+  cursor: pointer; 
+}
+
+.cancel-btn:hover { 
+  background: #dc2626; 
+}
+
 </style>

@@ -1,6 +1,5 @@
 <template>
   <div class="admin-container">
-    <!-- Menú lateral -->
     <aside class="sidebar">
       <h2>Panel Admin</h2>
       <nav>
@@ -10,25 +9,25 @@
           <li @click="currentView = 'UploadCsv'">Carga masiva CSV</li>
           <li @click="currentView = 'ListEmployees'">Todos los empleados</li>
           <li @click="currentView = 'ListDepartments'">Departamentos</li>
+          <li @click="currentView = 'CreateDepartment'">Registrar departamento</li>
+          <li @click="currentView = 'CreateAdmin'">Registrar administrador</li> 
           <li @click="logout">Cerrar sesión</li>
         </ul>
       </nav>
     </aside>
-
-    <!-- Área de contenido -->
     <main class="content">
-      <!-- Aquí se carga dinámicamente el componente según currentView -->
       <component :is="currentView"></component>
     </main>
   </div>
 </template>
 
 <script>
-// Importa los componentes que tendrás
+import CreateDepartment from "../components/CreateDepartment.vue";
 import AccessAttempts from "../components/AccessAttempts.vue";
 import RegisterEmployee from "../components/CreateEmployee.vue";
+import CreateAdmin from "../components/CreateAdmin.vue"; // NUEVO
 import ListEmployees from "../components/ListEmployees.vue";
-import UploadCsv from "../components/UploadCsv.vue"
+import UploadCsv from "../components/UploadCsv.vue";
 import ListDepartments from "../components/ListDepartments.vue";
 
 export default {
@@ -36,23 +35,26 @@ export default {
   components: {
     AccessAttempts,
     RegisterEmployee,
+    CreateAdmin,
     ListEmployees,
     UploadCsv,
     ListDepartments,
+    CreateDepartment
   },
   data() {
     return {
-      currentView: "AccessAttempts", // vista inicial
+      currentView: "AccessAttempts",
     };
   },
   methods: {
     logout() {
       localStorage.removeItem("adminToken");
-      this.$router.push("/admin-login");
+      this.$router.push("/");
     },
   },
 };
 </script>
+
 
 <style>
 .admin-container {

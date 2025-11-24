@@ -50,7 +50,6 @@ export default {
   },
   methods: {
     async registerAttempt() {
-  // Reset errores
   this.errors.identification = null;
   this.errors.general = null;
 
@@ -61,8 +60,8 @@ export default {
   }
 
   // Validar que solo sean números
-  const onlyNumbers = /^[0-9]+$/;
-  if (!onlyNumbers.test(this.identification)) {
+  const soloNumeros = /^[0-9]+$/;
+  if (!soloNumeros.test(this.identification)) {
     this.errors.identification = "Solo se permiten números en la identificación.";
     return;
   }
@@ -77,7 +76,7 @@ export default {
       }
     );
 
-    alert("Intento registrado correctamente");
+    alert("Acceso permitido");
     this.identification = "";
   } catch (error) {
     if (error.response) {
@@ -90,7 +89,7 @@ export default {
   }
 },
     goToAdmin() {
-      this.router.push("/admin-login"); // Ajusta según tu ruta de login de admin
+      this.router.push("/admin-login");
     },
   },
 };

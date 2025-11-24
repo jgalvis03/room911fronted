@@ -21,7 +21,7 @@
 </template>
 
 <script>
-import axios from "axios";
+import api from "../api/api";
 
 export default {
   name: "ListDepartmentsCard",
@@ -36,7 +36,7 @@ export default {
   methods: {
     async fetchDepartments() {
       try {
-        const response = await axios.get("http://localhost:8081/api/departamentos");
+        const response = await api.get("/departamentos");
         this.departments = response.data.data || [];
       } catch (error) {
         console.error("Error al cargar departamentos:", error);
@@ -45,6 +45,7 @@ export default {
   },
 };
 </script>
+
 
 <style scoped>
 .employees-card {

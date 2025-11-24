@@ -4,13 +4,13 @@ import AdminLogin from "../views/AdminLogin.vue";
 
 const routes = [
   {
-  path: "/admin-panel",
-  name: "AdminPanel",
-  component: () => import("../views/AdminPanel.vue"),
-  // Puedes añadir meta para protección luego
+    path: "/admin-panel",
+    name: "AdminPanel",
+    component: () => import("../views/AdminPanel.vue"),
+    meta: { requiresAuth: true }, // ruta protegida
   },
   {
-    path: "/",             // <--- ruta inicial
+    path: "/",             
     name: "EmployeeAccess",
     component: EmployeeAccess,
   },
@@ -26,4 +26,18 @@ const router = createRouter({
   routes,
 });
 
+// Guard global
+router.beforeEach((to, from, next) => {
+  const token = localStorage.getItem("adminToken"); // mismo nombre que en login
+
+  if (to.meta.requiresAuth && !token) {
+    next("/admin-login"); // no autorizado
+  } else if ((to.path === "/admin-login" || to.path === "/") && token) {
+    next("/admin-panel"); // evitar volver al login
+  } else {
+    next();
+  }
+});
+
 export default router;
+
